@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — TrustCard</title>
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://cloudflare.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased pb-20">
+  <nav class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center sticky top-0 z-10">
+    <div class="flex items-center gap-2">
+      <span class="bg-indigo-600 text-white font-bold px-2 py-0.5 rounded text-xs">TC</span>
+      <span class="font-bold text-slate-900 text-lg" id="nav-biz">TrustCard</span>
+      <span id="plan-badge" class="text-xs bg-slate-100 text-slate-600 font-semibold px-2 py-0.5 rounded-full">Free Plan</span>
+    </div>
+    <button onclick="logout()" class="text-sm font-medium text-slate-500 hover:text-slate-800">Logout</button>
+  </nav>
+
+  <main class="max-w-4xl mx-auto p-6 space-y-6">
+    <!-- Upgrade Banner -->
+    <div id="upgrade-box" class="bg-indigo-600 text-white p-5 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div>
+        <h3 class="font-bold text-base">Upgrade to TrustCard Pro</h3>
+        <p class="text-indigo-100 text-xs">Unlock unlimited reviews & remove the TrustCard watermark (₦5,000/mo or $19/mo).</p>
+      </div>
+      <div class="flex gap-2">
+        <a href="#" onclick="alert('Connect your Paystack NGN Payment Link here!')" class="bg-white text-indigo-700 px-3.5 py-2 rounded-lg text-xs font-bold">Pay NGN (₦5,000)</a>
+        <a href="#" onclick="alert('Connect your Lemon Squeezy USD Checkout Link here!')" class="bg-indigo-800 text-white px-3.5 py-2 rounded-lg text-xs font-bold">Pay USD ($19)</a>
+      </div>
+    </div>
+
+    <!-- Step 1: Share Link -->
+    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+      <h2 class="font-bold text-base mb-1">1. Your Customer Review Link</h2>
+      <p class="text-xs text-slate-500 mb-3">Send this link on WhatsApp, Instagram DM, or email right after a customer buys:</p>
+      <div class="flex gap-2">
+        <input id="share-link" readonly class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm text-slate-700" />
+        <button onclick="copyText('share-link')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 rounded-lg text-sm font-semibold">Copy</button>
+      </div>
+    </div>
+
+    <!-- Step 2: Embed Code -->
+    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+      <h2 class="font-bold text-base mb-1">2. Website Wall of Love Embed Code</h2>
+      <p class="text-xs text-slate-500 mb-3">Paste this snippet into Shopify, WordPress, or any HTML website:</p>
+      <div class="flex gap-2">
+        <input id="embed-code" readonly class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-xs font-mono text-slate-700" />
+        <button onclick="copyText('embed-code')" class="bg-slate-800 hover:bg-slate-900 text-white px-4 rounded-lg text-sm font-semibold">Copy</button>
+      </div>
+    </div>
+
+    <!-- Step 3: Reviews & Social Cards -->
+    <div>
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="font-bold text-base">3. Collected Reviews & Social Proof Cards</h2>
+        <span id="review-count" class="text-xs font-semibold text-slate-500">0 Reviews</span>
+      </div>
+      <div id="reviews-list" class="grid md:grid-cols-2 gap-5"></div>
+    </div>
+  </main>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem('tc_user'));
+    if (!user) window.location.href = '/';
+
+    const origin = window.location.origin;
+    document.getElementById('nav-biz').innerText = user.businessName;
+    document.getElementById('share-link').value = origin + '/r/' + user.slug;
+    document.getElementById('embed-code').value = `<div id="trustcard-wall"></div><script src="${origin}/widget.js" data-slug="${user.slug}"><\/script>`;
+
+    function copyText(id) {
+      const el = document.getElementById(id);
+      el.select();
+      navigator.clipboard?.writeText(el.value);
+      document.execCommand('copy');
+      alert('Copied to clipboard!');
+    }
+
+    function logout() {
+      localStorage.removeItem('tc_user');
+      window.location.href = '/';
+    }
+
+    async function downloadCard(cardId, name) {
+      const node = document.getElementById(cardId);
+      const dataUrl = await htmlToImage.toPng(node, { pixelRatio: 2 });
+      const link = document.createElement('a');
+      link.download = `trustcard-${name.toLowerCase().replace(/\s+/g, '-')}.png`;
+      link.href = dataUrl;
+      link.click();
+    }
+
+    async function toggleApprove(id) {
+      await fetch('/api/reviews/' + id + '/toggle', { method: 'PATCH' });
+      loadReviews();
+    }
+
+    async function loadReviews() {
+      const res = await fetch('/api/dashboard/' + user.slug);
+      const data = await res.json();
+
+      if (data.user.isPro) {
+        document.getElementById('plan-badge').innerText = 'PRO PLAN';
+        document.getElementById('plan-badge').className = 'text-xs bg-amber-100 text-amber-800 font-bold px-2.5 py-0.5 rounded-full';
+        document.getElementById('upgrade-box').classList.add('hidden');
+      }
+
+      document.getElementById('review-count').innerText = data.reviews.length + (data.user.isPro ? ' Reviews' : ' / 10 Free Reviews');
+      const list = document.getElementById('reviews-list');
+
+      if (!data.reviews.length) {
+        list.innerHTML = '<div class="col-span-2 bg-white p-8 rounded-xl border border-dashed border-slate-300 text-center text-slate-500 text-sm">No reviews yet. Copy your review link above, open it in a new tab, and submit your first test review!</div>';
+        return;
+      }
+
+      list.innerHTML = data.reviews
+        .map(
+          (r, idx) => `
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <div id="card-${idx}" class="p-6 rounded-xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-800 text-white">
+              <div class="text-amber-300 text-lg tracking-wider mb-2">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div>
+              <p class="text-sm font-medium leading-relaxed mb-5">"${r.comment}"</p>
+              <div class="flex justify-between items-center text-xs border-t border-white/15 pt-3">
+                <span class="font-bold">— ${r.customerName}</span>
+                <span class="opacity-80">${user.businessName}</span>
+              </div>
+            </div>
+            <div class="flex justify-between items-center">
+              <button onclick="toggleApprove('${r.id}')" class="text-xs px-3 py-1.5 rounded-lg border font-medium ${
+            r.approved ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'
+          }">
+                ${r.approved ? '✓ Live on Site' : 'Hidden'}
+              </button>
+              <button onclick="downloadCard('card-${idx}', '${r.customerName}')" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded-lg font-semibold">
+                ⬇ Save PNG Card
+              </button>
+            </div>
+          </div>`
+        )
+        .join('');
+    }
+
+    loadReviews();
+  </script>
+</body>
+</html>

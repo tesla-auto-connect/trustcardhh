@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrustCard — Turn Customer Reviews Into Sales</title>
+  <script src="https://tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased">
+  <nav class="max-w-5xl mx-auto px-6 py-5 flex justify-between items-center">
+    <div class="flex items-center gap-2">
+      <span class="bg-indigo-600 text-white font-bold px-2.5 py-1 rounded-lg text-sm">TC</span>
+      <span class="text-xl font-extrabold tracking-tight text-slate-900">TrustCard</span>
+    </div>
+    <a href="#auth" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">Start Free</a>
+  </nav>
+
+  <header class="max-w-3xl mx-auto text-center px-6 pt-10 pb-12">
+    <span class="inline-block bg-indigo-50 text-indigo-700 text-xs font-semibold px-3 py-1 rounded-full mb-4">Built for Websites, WhatsApp & Instagram Vendors</span>
+    <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 mb-5 leading-tight">
+      Collect 5-Star Reviews & Turn Them Into Instant Sales Proof.
+    </h1>
+    <p class="text-slate-600 text-lg mb-8 max-w-2xl mx-auto">
+      Send one link to happy buyers, embed a live Wall of Love on your website, or export clean review cards for WhatsApp Status & Instagram in one click.
+    </p>
+  </header>
+
+  <section id="auth" class="max-w-md mx-auto px-4 mb-20">
+    <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+      <div class="flex gap-6 mb-6 border-b border-slate-100 pb-3">
+        <button type="button" onclick="setMode('signup')" id="tab-signup" class="font-bold text-indigo-600 border-b-2 border-indigo-600 pb-3 -mb-3.5">Create Free Account</button>
+        <button type="button" onclick="setMode('login')" id="tab-login" class="font-medium text-slate-500 pb-3 -mb-3.5">Login</button>
+      </div>
+
+      <form id="auth-form" class="space-y-4">
+        <div id="biz-field">
+          <label class="block text-sm font-semibold text-slate-700 mb-1">Business Name</label>
+          <input type="text" id="businessName" placeholder="e.g. Apex Gadgets" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">Email Address</label>
+          <input type="email" id="email" required placeholder="you@business.com" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">Password</label>
+          <input type="password" id="password" required placeholder="••••••••" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <p id="err" class="text-red-600 text-sm bg-red-50 p-2.5 rounded-lg hidden"></p>
+        <button type="submit" id="submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-lg font-semibold text-sm transition">
+          Generate My Review Link →
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <footer class="text-center text-xs text-slate-400 pb-10">
+    © 2026 TrustCardHQ. All rights reserved.
+  </footer>
+
+  <script>
+    if (localStorage.getItem('tc_user')) {
+      window.location.href = '/dashboard.html';
+    }
+
+    let mode = 'signup';
+    function setMode(m) {
+      mode = m;
+      document.getElementById('biz-field').style.display = m === 'signup' ? 'block' : 'none';
+      document.getElementById('submit-btn').innerText = m === 'signup' ? 'Generate My Review Link →' : 'Login to Dashboard →';
+      document.getElementById('tab-signup').className = m === 'signup' ? 'font-bold text-indigo-600 border-b-2 border-indigo-600 pb-3 -mb-3.5' : 'font-medium text-slate-500 pb-3 -mb-3.5';
+      document.getElementById('tab-login').className = m === 'login' ? 'font-bold text-indigo-600 border-b-2 border-indigo-600 pb-3 -mb-3.5' : 'font-medium text-slate-500 pb-3 -mb-3.5';
+    }
+
+    document.getElementById('auth-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('err');
+      err.classList.add('hidden');
+
+      const payload = {
+        businessName: document.getElementById('businessName').value,
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value
+      };
+
+      const res = await fetch('/api/' + mode, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        err.innerText = data.error;
+        err.classList.remove('hidden');
+        return;
+      }
+
+      localStorage.setItem('tc_user', JSON.stringify(data.user));
+      window.location.href = '/dashboard.html';
+    };
+  </script>
+</body>
+</html>
